@@ -56,6 +56,28 @@ Open [http://localhost:3000](http://localhost:3000).
 | `/api/analyze` | POST | Upload audio + passage ID for analysis |
 | `/api/delete-data` | POST/GET | DPDP data deletion / status check |
 
+## MCP Tool Layer
+
+The coach's logic is also exposed as an [MCP](https://modelcontextprotocol.io) server (stdio), so any MCP client or agent can call it.
+
+```bash
+MCP_API_TOKEN=<secret> npm run mcp     # start the server
+npm run test:mcp                       # unit + end-to-end tests
+```
+
+| Tool | Description |
+|------|-------------|
+| `list_passages` | List the read-aloud passages |
+| `get_passage` | Get a passage's full text by `passage_id` |
+| `score_transcript` | Align a transcript to a passage; returns score breakdown and word-level mistakes |
+| `get_feedback` | LLM coaching feedback for the mistakes (Groq), with retry and local fallback |
+
+Reliability behaviour (`src/mcp/resilience.ts`):
+
+- **Auth:** every call needs a `token` equal to `MCP_API_TOKEN` (constant-time compare; fails closed if the variable is unset).
+- **Retry with exponential backoff:** transient upstream failures (429, 408, 5xx, timeouts, connection resets) are retried with capped exponential backoff; permanent errors (e.g. 401, 400) are not retried.
+- **Failure handling:** errors return as MCP tool errors with a stable code (`UNAUTHORIZED`, `INVALID_INPUT`, `UPSTREAM_UNAVAILABLE`); if the LLM stays unavailable, `get_feedback` degrades to deterministic local feedback and says so in a `warning`.
+
 ## Documentation
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for system design, scoring methodology, model choices, and DPDP compliance details.
